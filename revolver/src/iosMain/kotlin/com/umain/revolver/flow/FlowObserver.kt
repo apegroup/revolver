@@ -1,8 +1,6 @@
 package com.umain.revolver.flow
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -27,10 +25,11 @@ class FlowObserver<T : Any>(private val flow: Flow<T>) {
 
     /**
      * Collects [flow] on the main dispatcher and passes each value to [onNext]. Returns a
-     * [DisposableHandle] that **must** be disposed when the observer is no longer needed.
+     * [DisposableHandle] that **must** be disposed when the observer is no longer needed:
+     * the observation has its own scope, so disposing the ViewModel does not stop it.
      */
     fun watch(onNext: (T) -> Unit): DisposableHandle {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val scope = MainScope()
         scope.launch { flow.collect { onNext(it) } }
         return DisposableHandle { scope.cancel() }
     }

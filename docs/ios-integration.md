@@ -42,7 +42,7 @@ On Android the ViewModel scope is cancelled in `onCleared()`. iOS has no equival
 
 ## Objective-C framework
 
-The Objective-C API drops the type parameters of interfaces, so `state` and `effect` reach Swift as untyped `StateFlow` and `SharedFlow`. Observe them with `FlowObserver`, whose own type parameter gives the values their type back. `watch` collects on `Dispatchers.Main` and returns a `DisposableHandle`:[^ios-flow-observer]
+The Objective-C API drops the type parameters of interfaces, so `state` and `effect` reach Swift as untyped `StateFlow` and `SharedFlow`. Observe them with `FlowObserver`, whose own type parameter gives the values their type back. `watch` collects on `Dispatchers.Main` and returns a `DisposableHandle`.[^ios-flow-observer] Each observation runs in its own scope, so `viewModel.dispose()` does not stop it: always dispose the handle.
 
 ```swift
 let handle = FlowObserver<SearchState>(flow: viewModel.state).watch { state in
@@ -176,7 +176,7 @@ viewModel.dispose()
 | Read the current state | `viewModel.state.value as! MyState` | `viewModel.state.value` |
 | Observe effects | `FlowObserver<MyEffect>(flow: viewModel.effect).watch { }` | `for try await e in viewModel.effect.asAsyncSequence() { }` |
 | Send an event | `viewModel.emit(event: MyEvent.Action.shared)` | `viewModel.emit(event: MyEvent.Action.shared)` |
-| Stop observing | `handle.dispose()` | cancel the `Task` |
+| Stop observing | `handle.dispose()` (`viewModel.dispose()` does not stop it) | cancel the `Task` |
 | Release the ViewModel | `viewModel.dispose()` in `deinit` | `viewModel.dispose()` in `deinit` |
 
 [^viewmodel-src]: RevolverViewModel

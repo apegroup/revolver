@@ -30,7 +30,7 @@ Revolver 2.0 gives every ViewModel a typed `state`, `effect` and `emit` that rea
 | `RevolverViewModel.emit(event)` | public | protected |
 | `RevolverViewModelInterface` | the ViewModel's public contract | removed |
 | `RevolverErrorHandler.handleError` | `handleError(exception, emit)` | `handleError(error, emit)` |
-| Observing from Swift (Objective-C framework) | `viewModel.state.watch { }` | `FlowObserver<State>(flow: viewModel.state).watch { }` |
+| Observing from Swift (Objective-C framework) | `viewModel.state.watch { }`, stopped by `viewModel.dispose()` | `FlowObserver<State>(flow: viewModel.state).watch { }`, stopped only by its handle |
 
 Swift export erases the type parameters of generic classes. In 1.x, a ViewModel's whole API came from the generic base class, so under Swift export every state and effect reached Swift untyped. In 2.0 the base class keeps these members protected, which Swift export leaves out, and each ViewModel publishes its own typed versions.[^viewmodel-src]
 
@@ -154,6 +154,8 @@ let handle = viewModel.state.watch { state in render(state) }
 let handle = FlowObserver<SearchState>(flow: viewModel.state).watch { state in render(state) }
 ```
 
+In 1.x, `watch` ran in the ViewModel's scope, so `viewModel.dispose()` also stopped it. A `FlowObserver` observation runs in its own scope and keeps going until its handle is disposed. Dispose every handle, for example in `deinit`, even where the code used to rely on `viewModel.dispose()`.
+
 Read the current state with a cast:
 
 ```swift
@@ -239,7 +241,7 @@ See [iOS integration](ios-integration.md) for both setups in full.
 - [ ] No references to `RevolverViewModelInterface`
 - [ ] `handleError` implementations and named-argument calls use `error`
 - [ ] Test doubles that extend `RevolverViewModel` have the overrides
-- [ ] Objective-C framework: Revolver exported, `watch` calls replaced by `FlowObserver`, renamed Swift types updated
+- [ ] Objective-C framework: Revolver exported, `watch` calls replaced by `FlowObserver`, every handle disposed, renamed Swift types updated
 - [ ] Generic Swift wrappers use a protocol that each ViewModel adopts
 
 [^viewmodel-src]: RevolverViewModel
