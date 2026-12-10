@@ -5,7 +5,7 @@ description: Every public type and function in com.umain.revolver and com.umain.
 tags: [api, reference, kotlin]
 resource: https://github.com/apegroup/revolver/tree/main/revolver/src
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T13:39:06Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:33:32Z }
 sources:
   - id: common-src
     resource: https://github.com/apegroup/revolver/tree/main/revolver/src/commonMain/kotlin/com/umain/revolver
@@ -44,33 +44,29 @@ typealias EventHandler<EVENT, STATE, EFFECT> = suspend (event: EVENT, emit: Emit
 typealias ErrorHandler<ERROR, STATE, EFFECT> = suspend (error: ERROR, emit: Emitter<STATE, EFFECT>) -> Unit
 ```
 
-## `RevolverViewModelInterface<EVENT, STATE, EFFECT>`
-
-The public contract of a ViewModel. Code that uses a ViewModel can depend on this interface instead of the concrete class.
-
-| Member | Type | Description |
-|---|---|---|
-| `state` | `CStateFlow<STATE>` | Current state. Always holds a value. |
-| `effect` | `CSharedFlow<EFFECT>` | One-shot effects. Not replayed. |
-| `emit(event)` | `(EVENT) -> Unit` | Queues an event for processing. |
-
 ## `RevolverViewModel<EVENT, STATE, EFFECT>(initialState: STATE)`
 
-`open class`. It implements `RevolverViewModelInterface` and extends `BaseViewModel`.
+`open class` that extends `BaseViewModel`.
+
+| Protected member | Type | Description |
+|---|---|---|
+| `state` | `StateFlow<STATE>` | Current state. Always holds a value. A plain read-only flow. |
+| `effect` | `SharedFlow<EFFECT>` | One-shot effects. Not replayed. A plain read-only flow. |
+| `emit(event: EVENT)` | `Unit` | Puts the event on a 64-slot buffered channel. Events are handled one at a time, in order. Throws `IllegalStateException` if the channel can't accept the event. |
+
+All three are `open`. Every ViewModel overrides them as `public override` with its own types, which is what callers see:
+
+```kotlin
+public override val state: StateFlow<ExampleState> get() = super.state
+public override val effect: SharedFlow<ExampleEffect> get() = super.effect
+public override fun emit(event: ExampleEvent) = super.emit(event)
+```
 
 | Function | Behaviour |
 |---|---|
 | `addEventHandler<T : EVENT>(handler: EventHandler<T, STATE, EFFECT>)` | Registers the handler for event type `T`. Throws `IllegalStateException` if `T` already has a handler. |
 | `addErrorHandler<ERROR : Throwable>(handler: ErrorHandler<ERROR, STATE, EFFECT>)` | Registers a handler for exceptions of type `ERROR`. Handlers are tried in registration order, and the first match wins. Throws `IllegalStateException` if `ERROR` already has a handler. |
 | `addErrorHandler<ERROR : Throwable>(errorHandler: RevolverErrorHandler<STATE, EFFECT, ERROR>)` | Same as above, for a reusable handler object. |
-| `emit(event: EVENT)` | Puts the event on a 64-slot buffered channel. Events are handled one at a time, in order. Throws `IllegalStateException` if the channel can't accept the event. |
-
-| Protected property | Type | Description |
-|---|---|---|
-| `stateFlow` | `StateFlow<STATE>` | The current state as a plain read-only `StateFlow`, for a ViewModel's typed `viewState` under Kotlin's Swift export. |
-| `effectFlow` | `SharedFlow<EFFECT>` | The effects as a plain read-only `SharedFlow`, for a ViewModel's typed `viewEffect`. |
-
-`emit` is `open`, so a ViewModel that Swift export calls can override it with its concrete event type. See [iOS integration](ios-integration.md#swift-export) for the whole pattern.
 
 `internalEventHandler` and `internalErrorHandler` are public only because the inline functions above call them. Don't call them directly.
 
@@ -99,11 +95,13 @@ A `RevolverErrorHandler` for `Throwable`. It logs the exception through Napier a
 
 ## Flow wrappers
 
-| Type | Wraps | Exposed as |
-|---|---|---|
-| `CFlow<T : Any>(flow, coroutineScope)` | `Flow<T>` | — |
-| `CSharedFlow<T : Any>(flow, coroutineScope)` | `SharedFlow<T>` | `effect` |
-| `CStateFlow<T : Any>(flow, coroutineScope)` | `StateFlow<T>` | `state` |
+For flows outside a ViewModel that Swift observes through an Objective-C framework. A ViewModel's `state` and `effect` are not wrapped.
+
+| Type | Wraps |
+|---|---|
+| `CFlow<T : Any>(flow, coroutineScope)` | `Flow<T>` |
+| `CSharedFlow<T : Any>(flow, coroutineScope)` | `SharedFlow<T>` |
+| `CStateFlow<T : Any>(flow, coroutineScope)` | `StateFlow<T>` |
 
 Extension builders: `Flow<T>.cFlow()`, `SharedFlow<T>.cSharedFlow()` and `StateFlow<T>.cStateFlow()`. Each takes an optional `coroutineScope`, which defaults to `GlobalScope`.
 
@@ -112,6 +110,7 @@ On Android the wrappers just delegate to the wrapped flow. On iOS they add:
 | Member | Description |
 |---|---|
 | `watch(onNext: (T) -> Unit): DisposableHandle` | Collects on `Dispatchers.Main` in the wrapper's scope. |
+| `class FlowObserver<T : Any>(flow: Flow<T>)` | `watch(onNext)` collects any flow on `Dispatchers.Main`, such as a ViewModel's `state`. Its type parameter keeps the element type in Swift. |
 | `interface DisposableHandle : kotlinx.coroutines.DisposableHandle` | `dispose()` cancels the observation. |
 | `operator fun DisposableHandle.plus(other)` | Returns a handle that disposes both. |
 

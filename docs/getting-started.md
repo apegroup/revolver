@@ -4,7 +4,7 @@ title: Getting started
 description: Install Revolver, then build and connect your first ViewModel on Android and iOS.
 tags: [installation, setup, android, compose, ios]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:33:32Z }
 sources:
   - id: build-config
     resource: https://github.com/apegroup/revolver/blob/main/revolver/build.gradle.kts
@@ -42,7 +42,7 @@ Then add the dependency to `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("com.umain:revolver:1.6.0")
+            implementation("com.umain:revolver:2.0.0")
         }
     }
 }
@@ -84,6 +84,10 @@ sealed class CounterEffect : RevolverEffect {
 class CounterViewModel : RevolverViewModel<CounterEvent, CounterState, CounterEffect>(
     initialState = CounterState.Idle(),
 ) {
+    public override val state: StateFlow<CounterState> get() = super.state
+    public override val effect: SharedFlow<CounterEffect> get() = super.effect
+    public override fun emit(event: CounterEvent) = super.emit(event)
+
     init {
         addEventHandler<CounterEvent.Increment>(::onIncrement)
         addEventHandler<CounterEvent.Reset>(::onReset)
@@ -139,7 +143,7 @@ Emit events from callbacks or from `LaunchedEffect`, never directly in the compo
 
 ### 4. Connect it on iOS (SwiftUI)
 
-Wrap the ViewModel in an `ObservableObject`, observe with `watch`, and dispose in `deinit`. [iOS integration](ios-integration.md) walks through the full pattern.
+Wrap the ViewModel in an `ObservableObject`, observe with `FlowObserver` (Objective-C framework) or `asAsyncSequence()` (Swift export), and dispose in `deinit`. [iOS integration](ios-integration.md) walks through the full pattern.
 
 ## Next steps
 

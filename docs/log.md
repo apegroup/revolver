@@ -1,7 +1,8 @@
 # Documentation update log
 
 ## 2026-12-10
-* **Creation**: Added a Swift export section to [iOS integration](ios-integration.md#swift-export): each ViewModel that Swift calls declares typed `viewState` and `viewEffect` properties over the new protected `stateFlow` and `effectFlow`, and overrides `emit` with its event type. Documented `stateFlow` and `effectFlow` in the [API reference](api-reference.md).
+* **Update**: Revolver 2.0.0. `RevolverViewModel`'s `state`, `effect` and `emit` are now protected and typed as plain `StateFlow` and `SharedFlow`; every ViewModel overrides them as `public override` with its own types. `RevolverViewModelInterface` is gone. Updated the snippets in the README, [Getting started](getting-started.md), [Core concepts](concepts.md) and [Testing](testing.md), and the [API reference](api-reference.md).
+* **Update**: [iOS integration](ios-integration.md) now covers both the Objective-C framework, observed through the new `FlowObserver`, and Kotlin's Swift export.
 * **Update**: Renamed the first parameter of `RevolverErrorHandler.handleError` and of `ErrorHandler` from `exception` to `error`, because a suspend function parameter named `exception` stops Swift export's bridge from compiling. Updated [Error handling](error-handling.md) and the [API reference](api-reference.md).
 
 ## 2026-10-14

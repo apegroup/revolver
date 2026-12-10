@@ -1,17 +1,17 @@
 ---
 type: Guide
 title: iOS integration
-description: Observe state and effects from Swift with watch, and manage the ViewModel lifecycle.
-tags: [ios, swift, swiftui, uikit, lifecycle]
+description: Observe state and effects from Swift, through the Objective-C framework or Kotlin's Swift export, and manage the ViewModel lifecycle.
+tags: [ios, swift, swiftui, uikit, lifecycle, swift-export]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T13:39:06Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:33:32Z }
 sources:
   - id: viewmodel-src
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/commonMain/kotlin/com/umain/revolver/RevolverViewModel.kt
-    title: RevolverViewModel and its Swift export notes
-  - id: ios-cflow
-    resource: https://github.com/apegroup/revolver/blob/main/revolver/src/iosMain/kotlin/com/umain/revolver/flow/CFlow.kt
-    title: iOS CFlow with watch()
+    title: RevolverViewModel
+  - id: ios-flow-observer
+    resource: https://github.com/apegroup/revolver/blob/main/revolver/src/iosMain/kotlin/com/umain/revolver/flow/FlowObserver.kt
+    title: iOS FlowObserver
   - id: ios-disposable
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/iosMain/kotlin/com/umain/revolver/flow/DisposableHandle.kt
     title: iOS DisposableHandle
@@ -22,18 +22,42 @@ sources:
 
 # iOS integration
 
-Kotlin `Flow` can't be collected directly from Swift. On iOS, `state` and `effect` are wrappers (`CStateFlow`, `CSharedFlow`, both subclasses of `CFlow`) that add a `watch(onNext:)` method.
+Every ViewModel makes `state`, `effect` and `emit` public with its own types:[^viewmodel-src]
 
-## Observing a flow
+```kotlin
+class SearchViewModel(
+    private val repository: SearchRepository,
+) : RevolverViewModel<SearchEvent, SearchState, SearchEffect>(SearchState.Idle) {
+    public override val state: StateFlow<SearchState> get() = super.state
+    public override val effect: SharedFlow<SearchEffect> get() = super.effect
+    public override fun emit(event: SearchEvent) = super.emit(event)
+}
+```
 
-`watch` starts collecting on `Dispatchers.Main` and returns a `DisposableHandle`.[^ios-cflow] Call `dispose()` on the handle to stop observing:
+How Swift reads them depends on how the app links the library: through an Objective-C framework, or through Kotlin's [Swift export](https://kotlinlang.org/docs/native-swift-export.html).
+
+## Lifecycle
+
+On Android the ViewModel scope is cancelled in `onCleared()`. iOS has no equivalent, so call `viewModel.dispose()` when the owner goes away. Otherwise the scope and its coroutines keep running.[^ios-base-viewmodel]
+
+## Objective-C framework
+
+The Objective-C API drops the type parameters of interfaces, so `state` and `effect` reach Swift as untyped `StateFlow` and `SharedFlow`. Observe them with `FlowObserver`, whose own type parameter gives the values their type back. `watch` collects on `Dispatchers.Main` and returns a `DisposableHandle`:[^ios-flow-observer]
 
 ```swift
-let handle = viewModel.state.watch { state in
+let handle = FlowObserver<SearchState>(flow: viewModel.state).watch { state in
     render(state)
 }
 
 handle.dispose()
+```
+
+`FlowObserver` is in the framework's header only when the framework exports Revolver, as Kotlin leaves out dependency classes that no exported API refers to:
+
+```kotlin
+iosTarget.binaries.framework {
+    export("com.umain:revolver:<version>")
+}
 ```
 
 Combine handles with `+` to dispose several at once:[^ios-disposable]
@@ -43,11 +67,7 @@ let handles = stateHandle + effectHandle
 handles.dispose()
 ```
 
-## Lifecycle
-
-On Android the ViewModel scope is cancelled in `onCleared()`. iOS has no equivalent, so call `viewModel.dispose()` when the owner goes away. Otherwise the scope and its coroutines keep running.[^ios-base-viewmodel]
-
-## SwiftUI: an `ObservableObject` wrapper
+### SwiftUI: an `ObservableObject` wrapper
 
 ```swift
 import SwiftUI
@@ -63,10 +83,10 @@ final class SearchObservableViewModel: ObservableObject {
     init(repository: SearchRepository) {
         viewModel = SearchViewModel(repository: repository)
 
-        let stateHandle = viewModel.state.watch { [weak self] state in
+        let stateHandle = FlowObserver<SearchState>(flow: viewModel.state).watch { [weak self] state in
             self?.state = state
         }
-        let effectHandle = viewModel.effect.watch { [weak self] effect in
+        let effectHandle = FlowObserver<SearchEffect>(flow: viewModel.effect).watch { [weak self] effect in
             if let nav = effect as? SearchEffect.NavigateToDetail {
                 self?.onNavigate?(nav.id)
             }
@@ -104,7 +124,7 @@ struct SearchView: View {
 
 Kotlin `object` declarations are accessed through `.shared` in Swift, for example `SearchState.Idle.shared`. Keep effects out of `@Published` properties so they are handled once and not re-rendered.
 
-## UIKit
+### UIKit
 
 Observe in `viewDidLoad`. `watch` already delivers on the main thread:
 
@@ -115,7 +135,7 @@ final class SearchViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        stateHandle = viewModel.state.watch { [weak self] state in
+        stateHandle = FlowObserver<SearchState>(flow: viewModel.state).watch { [weak self] state in
             self?.render(state)
         }
     }
@@ -129,55 +149,37 @@ final class SearchViewController: UIViewController {
 
 ## Swift export
 
-Kotlin's [Swift export](https://kotlinlang.org/docs/native-swift-export.html) calls the library from Swift directly, without an Objective-C framework. It erases the type parameters of generic classes, so `state`, `effect` and `emit` reach Swift without the ViewModel's event, state and effect types.[^viewmodel-src] Every ViewModel that Swift calls declares typed flows of its own and overrides `emit` with its event type:
-
-```kotlin
-class SearchViewModel(
-    private val repository: SearchRepository,
-) : RevolverViewModel<SearchEvent, SearchState, SearchEffect>(SearchState.Idle) {
-    val viewState: StateFlow<SearchState> get() = stateFlow
-    val viewEffect: SharedFlow<SearchEffect> get() = effectFlow
-    override fun emit(event: SearchEvent) = super.emit(event)
-}
-```
-
-Three details make this work:
-
-- `viewState` and `viewEffect` are new properties, not overrides of `state` and `effect`. An overriding property reaches Swift as a second property with the same name, and Swift reports every use of it as ambiguous.
-- They return the protected `stateFlow` and `effectFlow`, not `state` and `effect`. Swift export does not make the Swift classes of `CStateFlow` and `CSharedFlow` conform to Swift's flow protocols, so a typed property that returns them crashes on a failed cast when Swift reads it.
-- The `emit` override is safe: it adds a typed overload, and Swift picks it by the argument's type.
-
-Swift then sees typed members. Flows are `AsyncSequence`s, and a sealed class gets `sealedType()` for an exhaustive `switch`:
+Swift export erases the type parameters of generic classes and leaves out protected members, so Swift sees only each ViewModel's typed overrides. Flows are `AsyncSequence`s, and a sealed class gets `sealedType()` for an exhaustive `switch`:
 
 ```swift
 viewModel.emit(event: SearchEvent.QueryChanged(query: "fries"))
 
-switch viewModel.viewState.value.sealedType() {
+switch viewModel.state.value.sealedType() {
 case .results(let results): render(results.value.items)
 default: break
 }
 
-for try await effect in viewModel.viewEffect.asAsyncSequence() {
+for try await effect in viewModel.effect.asAsyncSequence() {
     handle(effect)
 }
 
 viewModel.dispose()
 ```
 
-The Objective-C API does not change: `state`, `effect`, `emit(event:)` and `watch` work as before, so one ViewModel serves both APIs while an app migrates. There, `viewState`, `viewEffect`, `stateFlow` and `effectFlow` appear as untyped flows; Objective-C callers keep using `state` and `effect`.
+`state` and `effect` are plain `StateFlow` and `SharedFlow`, not Revolver's `CStateFlow` and `CSharedFlow`: Swift export does not make the Swift classes of those wrappers conform to Swift's flow protocols, so a typed property returning one fails a cast at run time.
 
 ## Summary
 
-| Task | Swift |
-|---|---|
-| Observe state | `viewModel.state.watch { }` |
-| Observe effects | `viewModel.effect.watch { }` |
-| Send an event | `viewModel.emit(event: MyEvent.Action.shared)` |
-| Stop observing | `handle.dispose()` |
-| Combine handles | `handle1 + handle2` |
-| Release the ViewModel | `viewModel.dispose()` in `deinit` |
+| Task | Objective-C framework | Swift export |
+|---|---|---|
+| Observe state | `FlowObserver<MyState>(flow: viewModel.state).watch { }` | `for try await s in viewModel.state.asAsyncSequence() { }` |
+| Read the current state | `viewModel.state.value as! MyState` | `viewModel.state.value` |
+| Observe effects | `FlowObserver<MyEffect>(flow: viewModel.effect).watch { }` | `for try await e in viewModel.effect.asAsyncSequence() { }` |
+| Send an event | `viewModel.emit(event: MyEvent.Action.shared)` | `viewModel.emit(event: MyEvent.Action.shared)` |
+| Stop observing | `handle.dispose()` | cancel the `Task` |
+| Release the ViewModel | `viewModel.dispose()` in `deinit` | `viewModel.dispose()` in `deinit` |
 
-[^viewmodel-src]: RevolverViewModel and its Swift export notes
-[^ios-cflow]: iOS CFlow with watch()
+[^viewmodel-src]: RevolverViewModel
+[^ios-flow-observer]: iOS FlowObserver
 [^ios-disposable]: iOS DisposableHandle
 [^ios-base-viewmodel]: iOS BaseViewModel

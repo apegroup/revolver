@@ -1,7 +1,5 @@
 package com.umain.revolver
 
-import com.umain.revolver.flow.cSharedFlow
-import com.umain.revolver.flow.cStateFlow
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,19 +37,18 @@ import kotlin.reflect.KClass
  * }
  * ```
  *
- * Kotlin's Swift export erases the type parameters of generic classes, so [state], [effect] and
- * [emit] reach Swift without the ViewModel's types. A ViewModel that Swift calls declares typed
- * flows of its own. They are new properties, not overrides of [state] and [effect]: an overriding
- * property reaches Swift as a second property with the same name, and Swift reports it as ambiguous.
+ * [state], [effect] and [emit] are protected. Every ViewModel makes them public with its own types,
+ * so callers on every platform get a typed API:
  *
  * ```kotlin
- * val viewState: StateFlow<ExampleState> get() = stateFlow
- * val viewEffect: SharedFlow<ExampleEffect> get() = effectFlow
- * override fun emit(event: ExampleEvent) = super.emit(event)
+ * public override val state: StateFlow<ExampleState> get() = super.state
+ * public override val effect: SharedFlow<ExampleEffect> get() = super.effect
+ * public override fun emit(event: ExampleEvent) = super.emit(event)
  * ```
  *
- * The `emit` override adds a typed `emit(event:)` overload in Swift. The Objective-C API keeps
- * [state] and [effect], whose type parameters survive there.
+ * Kotlin's Swift export erases the type parameters of generic classes and does not export protected
+ * members, so Swift sees only these typed overrides. Public generic members here would reach Swift
+ * a second time, untyped, under the same names.
  *
  * @param EVENT sealed class implementing [RevolverEvent].
  * @param STATE sealed class implementing [RevolverState].
@@ -60,7 +57,7 @@ import kotlin.reflect.KClass
  */
 open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFECT : RevolverEffect>(
     initialState: STATE,
-) : RevolverViewModelInterface<EVENT, STATE, EFFECT>, BaseViewModel() {
+) : BaseViewModel() {
 
     private val eventHandlers = mutableMapOf<KClass<*>, EventHandler<EVENT, STATE, EFFECT>>()
     private val errorHandlers = mutableMapOf<KClass<*>, ErrorHandler<Throwable, STATE, EFFECT>>()
@@ -76,31 +73,20 @@ open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFEC
 
     /**
      * The current view state. Always holds the last emitted [STATE] value.
-     * Clients should collect this flow to drive their UI.
+     * Make it public in the ViewModel with its concrete state type, as shown on [RevolverViewModel].
+     *
+     * It is a plain read-only [StateFlow], not one of Revolver's flow wrappers: Swift export does not
+     * make the Swift classes of those wrappers conform to Swift's flow protocols, so a typed property
+     * returning one fails a cast at run time when Swift reads it.
      */
-    override val state = _state.cStateFlow(viewModelScope)
+    protected open val state: StateFlow<STATE> = _state.asStateFlow()
 
     /**
      * One-shot side effects such as navigation or toasts. Each effect is delivered once per
      * active subscriber and is not replayed to late collectors.
+     * Make it public in the ViewModel with its concrete effect type, as shown on [RevolverViewModel].
      */
-    override val effect = _effect.cSharedFlow(viewModelScope)
-
-    /**
-     * [state] as a plain read-only [StateFlow], to return from the typed `viewState` property a
-     * ViewModel declares for Kotlin's Swift export.
-     *
-     * Return this rather than [state]: Swift export does not make the Swift classes of Revolver's
-     * flow wrappers conform to Swift's flow protocols, so a typed property that returns [state]
-     * fails a cast at run time when Swift reads it.
-     */
-    protected val stateFlow: StateFlow<STATE> = _state.asStateFlow()
-
-    /**
-     * [effect] as a plain read-only [SharedFlow], to return from the typed `viewEffect` property a
-     * ViewModel declares for Kotlin's Swift export. See [stateFlow] for why it is not [effect].
-     */
-    protected val effectFlow: SharedFlow<EFFECT> = _effect.asSharedFlow()
+    protected open val effect: SharedFlow<EFFECT> = _effect.asSharedFlow()
 
     private val emitter: Emitter<STATE, EFFECT> = object : Emitter<STATE, EFFECT> {
         override val state: StateEmitter<STATE> = { state: STATE ->
@@ -210,10 +196,11 @@ open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFEC
     /**
      * Sends an [event] to the ViewModel for processing. The corresponding [EventHandler] will be
      * invoked asynchronously on the ViewModel's coroutine scope.
+     * Make it public in the ViewModel with its concrete event type, as shown on [RevolverViewModel].
      *
      * @throws IllegalStateException if the internal event channel cannot accept the event.
      */
-    override fun emit(event: EVENT) {
+    protected open fun emit(event: EVENT) {
         val delivered = events.trySend(event).isSuccess
         if (!delivered) {
             throw IllegalStateException("Missed event $event! You are doing something wrong during state transformation.")

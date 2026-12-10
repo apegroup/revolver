@@ -6,7 +6,8 @@ package com.umain.revolver.flow
  * This is a thin wrapper around `kotlinx.coroutines.DisposableHandle` that avoids
  * exporting the entire coroutines API to the Swift/Objective-C interface.
  *
- * Obtained from [CFlow.watch]. Always call [dispose] when the observer is no longer needed.
+ * Obtained from [FlowObserver.watch] or [CFlow.watch]. Always call [dispose] when the observer is
+ * no longer needed.
  */
 interface DisposableHandle : kotlinx.coroutines.DisposableHandle
 

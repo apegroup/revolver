@@ -4,6 +4,8 @@ import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -61,6 +63,9 @@ class DefaultRevolverErrorHandler<STATE, EFFECT>(val createGenericErrorState: (c
 class MyRevolverViewModel : RevolverViewModel<MyRevolverEvent, MyRevolverState, MyRevolverEffect>(
     initialState = MyRevolverState.InitialRevolverState,
 ) {
+    public override val state: StateFlow<MyRevolverState> get() = super.state
+    public override val effect: SharedFlow<MyRevolverEffect> get() = super.effect
+    public override fun emit(event: MyRevolverEvent) = super.emit(event)
 
     init {
         addEventHandler(::onFirstEvent)
