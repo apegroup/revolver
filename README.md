@@ -50,6 +50,8 @@ Then declare the dependency in your `commonMain` source set:
 implementation("com.umain:revolver:2.0.0")
 ```
 
+Upgrading from 1.x? Version 2.0 changes how ViewModels expose `state`, `effect` and `emit`. Follow [Migrating to 2.0](docs/migration-2.0.md).
+
 <br/>
 
 ## Quick Start
@@ -142,6 +144,7 @@ The [`docs/`](docs/index.md) directory is an [Open Knowledge Format](https://git
 | [Testing](docs/testing.md) | Testing ViewModels with Turbine and kotlinx-coroutines-test |
 | [iOS integration](docs/ios-integration.md) | `FlowObserver`, `DisposableHandle`, Swift export, SwiftUI and UIKit patterns |
 | [API reference](docs/api-reference.md) | Every public type and function |
+| [Migrating to 2.0](docs/migration-2.0.md) | Upgrading from 1.x: typed ViewModel members, the error handler rename, observing from Swift |
 
 <br/>
 
