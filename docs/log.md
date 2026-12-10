@@ -2,6 +2,7 @@
 
 ## 2026-12-10
 * **Update**: Revolver 2.0.0. `RevolverViewModel`'s `state`, `effect` and `emit` are now protected and typed as plain `StateFlow` and `SharedFlow`; every ViewModel overrides them as `public override` with its own types. `RevolverViewModelInterface` is gone. Updated the snippets in the README, [Getting started](getting-started.md), [Core concepts](concepts.md) and [Testing](testing.md), and the [API reference](api-reference.md).
+* **Creation**: Added [Migrating to 2.0](migration-2.0.md), the steps to move an app from Revolver 1.x to 2.0.
 * **Update**: [iOS integration](ios-integration.md) now covers both the Objective-C framework, observed through the new `FlowObserver`, and Kotlin's Swift export.
 * **Update**: Renamed the first parameter of `RevolverErrorHandler.handleError` and of `ErrorHandler` from `exception` to `error`, because a suspend function parameter named `exception` stops Swift export's bridge from compiling. Updated [Error handling](error-handling.md) and the [API reference](api-reference.md).
 
