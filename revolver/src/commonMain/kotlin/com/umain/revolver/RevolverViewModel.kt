@@ -6,6 +6,10 @@ import io.github.aakira.napier.Napier
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -34,6 +38,20 @@ import kotlin.reflect.KClass
  *     }
  * }
  * ```
+ *
+ * Kotlin's Swift export erases the type parameters of generic classes, so [state], [effect] and
+ * [emit] reach Swift without the ViewModel's types. A ViewModel that Swift calls declares typed
+ * flows of its own. They are new properties, not overrides of [state] and [effect]: an overriding
+ * property reaches Swift as a second property with the same name, and Swift reports it as ambiguous.
+ *
+ * ```kotlin
+ * val viewState: StateFlow<ExampleState> get() = stateFlow
+ * val viewEffect: SharedFlow<ExampleEffect> get() = effectFlow
+ * override fun emit(event: ExampleEvent) = super.emit(event)
+ * ```
+ *
+ * The `emit` override adds a typed `emit(event:)` overload in Swift. The Objective-C API keeps
+ * [state] and [effect], whose type parameters survive there.
  *
  * @param EVENT sealed class implementing [RevolverEvent].
  * @param STATE sealed class implementing [RevolverState].
@@ -67,6 +85,22 @@ open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFEC
      * active subscriber and is not replayed to late collectors.
      */
     override val effect = _effect.cSharedFlow(viewModelScope)
+
+    /**
+     * [state] as a plain read-only [StateFlow], to return from the typed `viewState` property a
+     * ViewModel declares for Kotlin's Swift export.
+     *
+     * Return this rather than [state]: Swift export does not make the Swift classes of Revolver's
+     * flow wrappers conform to Swift's flow protocols, so a typed property that returns [state]
+     * fails a cast at run time when Swift reads it.
+     */
+    protected val stateFlow: StateFlow<STATE> = _state.asStateFlow()
+
+    /**
+     * [effect] as a plain read-only [SharedFlow], to return from the typed `viewEffect` property a
+     * ViewModel declares for Kotlin's Swift export. See [stateFlow] for why it is not [effect].
+     */
+    protected val effectFlow: SharedFlow<EFFECT> = _effect.asSharedFlow()
 
     private val emitter: Emitter<STATE, EFFECT> = object : Emitter<STATE, EFFECT> {
         override val state: StateEmitter<STATE> = { state: STATE ->

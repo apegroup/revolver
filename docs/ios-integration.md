@@ -4,8 +4,11 @@ title: iOS integration
 description: Observe state and effects from Swift with watch, and manage the ViewModel lifecycle.
 tags: [ios, swift, swiftui, uikit, lifecycle]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T13:39:06Z }
 sources:
+  - id: viewmodel-src
+    resource: https://github.com/apegroup/revolver/blob/main/revolver/src/commonMain/kotlin/com/umain/revolver/RevolverViewModel.kt
+    title: RevolverViewModel and its Swift export notes
   - id: ios-cflow
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/iosMain/kotlin/com/umain/revolver/flow/CFlow.kt
     title: iOS CFlow with watch()
@@ -124,6 +127,45 @@ final class SearchViewController: UIViewController {
 }
 ```
 
+## Swift export
+
+Kotlin's [Swift export](https://kotlinlang.org/docs/native-swift-export.html) calls the library from Swift directly, without an Objective-C framework. It erases the type parameters of generic classes, so `state`, `effect` and `emit` reach Swift without the ViewModel's event, state and effect types.[^viewmodel-src] Every ViewModel that Swift calls declares typed flows of its own and overrides `emit` with its event type:
+
+```kotlin
+class SearchViewModel(
+    private val repository: SearchRepository,
+) : RevolverViewModel<SearchEvent, SearchState, SearchEffect>(SearchState.Idle) {
+    val viewState: StateFlow<SearchState> get() = stateFlow
+    val viewEffect: SharedFlow<SearchEffect> get() = effectFlow
+    override fun emit(event: SearchEvent) = super.emit(event)
+}
+```
+
+Three details make this work:
+
+- `viewState` and `viewEffect` are new properties, not overrides of `state` and `effect`. An overriding property reaches Swift as a second property with the same name, and Swift reports every use of it as ambiguous.
+- They return the protected `stateFlow` and `effectFlow`, not `state` and `effect`. Swift export does not make the Swift classes of `CStateFlow` and `CSharedFlow` conform to Swift's flow protocols, so a typed property that returns them crashes on a failed cast when Swift reads it.
+- The `emit` override is safe: it adds a typed overload, and Swift picks it by the argument's type.
+
+Swift then sees typed members. Flows are `AsyncSequence`s, and a sealed class gets `sealedType()` for an exhaustive `switch`:
+
+```swift
+viewModel.emit(event: SearchEvent.QueryChanged(query: "fries"))
+
+switch viewModel.viewState.value.sealedType() {
+case .results(let results): render(results.value.items)
+default: break
+}
+
+for try await effect in viewModel.viewEffect.asAsyncSequence() {
+    handle(effect)
+}
+
+viewModel.dispose()
+```
+
+The Objective-C API does not change: `state`, `effect`, `emit(event:)` and `watch` work as before, so one ViewModel serves both APIs while an app migrates. There, `viewState`, `viewEffect`, `stateFlow` and `effectFlow` appear as untyped flows; Objective-C callers keep using `state` and `effect`.
+
 ## Summary
 
 | Task | Swift |
@@ -135,6 +177,7 @@ final class SearchViewController: UIViewController {
 | Combine handles | `handle1 + handle2` |
 | Release the ViewModel | `viewModel.dispose()` in `deinit` |
 
+[^viewmodel-src]: RevolverViewModel and its Swift export notes
 [^ios-cflow]: iOS CFlow with watch()
 [^ios-disposable]: iOS DisposableHandle
 [^ios-base-viewmodel]: iOS BaseViewModel

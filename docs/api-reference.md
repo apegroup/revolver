@@ -5,7 +5,7 @@ description: Every public type and function in com.umain.revolver and com.umain.
 tags: [api, reference, kotlin]
 resource: https://github.com/apegroup/revolver/tree/main/revolver/src
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T13:39:06Z }
 sources:
   - id: common-src
     resource: https://github.com/apegroup/revolver/tree/main/revolver/src/commonMain/kotlin/com/umain/revolver
@@ -41,7 +41,7 @@ interface Emitter<STATE, EFFECT> {
 }
 
 typealias EventHandler<EVENT, STATE, EFFECT> = suspend (event: EVENT, emit: Emitter<STATE, EFFECT>) -> Unit
-typealias ErrorHandler<ERROR, STATE, EFFECT> = suspend (exception: ERROR, emit: Emitter<STATE, EFFECT>) -> Unit
+typealias ErrorHandler<ERROR, STATE, EFFECT> = suspend (error: ERROR, emit: Emitter<STATE, EFFECT>) -> Unit
 ```
 
 ## `RevolverViewModelInterface<EVENT, STATE, EFFECT>`
@@ -65,15 +65,24 @@ The public contract of a ViewModel. Code that uses a ViewModel can depend on thi
 | `addErrorHandler<ERROR : Throwable>(errorHandler: RevolverErrorHandler<STATE, EFFECT, ERROR>)` | Same as above, for a reusable handler object. |
 | `emit(event: EVENT)` | Puts the event on a 64-slot buffered channel. Events are handled one at a time, in order. Throws `IllegalStateException` if the channel can't accept the event. |
 
+| Protected property | Type | Description |
+|---|---|---|
+| `stateFlow` | `StateFlow<STATE>` | The current state as a plain read-only `StateFlow`, for a ViewModel's typed `viewState` under Kotlin's Swift export. |
+| `effectFlow` | `SharedFlow<EFFECT>` | The effects as a plain read-only `SharedFlow`, for a ViewModel's typed `viewEffect`. |
+
+`emit` is `open`, so a ViewModel that Swift export calls can override it with its concrete event type. See [iOS integration](ios-integration.md#swift-export) for the whole pattern.
+
 `internalEventHandler` and `internalErrorHandler` are public only because the inline functions above call them. Don't call them directly.
 
 ## `RevolverErrorHandler<STATE, EFFECT, ERROR>`
 
 ```kotlin
 interface RevolverErrorHandler<STATE, EFFECT, ERROR> {
-    suspend fun handleError(exception: ERROR, emit: Emitter<STATE, EFFECT>)
+    suspend fun handleError(error: ERROR, emit: Emitter<STATE, EFFECT>)
 }
 ```
+
+The parameter is named `error` because Kotlin's Swift export adds its own `exception` parameter to the bridge of every suspend function, and a parameter with the same name stops that bridge from compiling.
 
 ## `RevolverDefaultErrorHandler<STATE, EFFECT>(genericErrorState: STATE)`
 

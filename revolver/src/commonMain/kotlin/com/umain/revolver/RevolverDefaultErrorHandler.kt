@@ -20,8 +20,8 @@ class RevolverDefaultErrorHandler<STATE, EFFECT>(
     private val genericErrorState: STATE,
 ) : RevolverErrorHandler<STATE, EFFECT, Throwable> {
 
-    override suspend fun handleError(exception: Throwable, emit: Emitter<STATE, EFFECT>) {
-        Napier.e("exception caught by viewmodel", exception)
+    override suspend fun handleError(error: Throwable, emit: Emitter<STATE, EFFECT>) {
+        Napier.e("exception caught by viewmodel", error)
         emit.state(genericErrorState)
     }
 }

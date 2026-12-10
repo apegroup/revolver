@@ -4,7 +4,7 @@ title: Error handling
 description: Catch exceptions from event handlers and map them to states and effects.
 tags: [errors, exceptions, error-handler]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T13:39:06Z }
 sources:
   - id: viewmodel-src
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/commonMain/kotlin/com/umain/revolver/RevolverViewModel.kt
@@ -73,7 +73,7 @@ class NetworkErrorHandler<STATE : RevolverState, EFFECT : RevolverEffect>(
     private val offlineState: STATE,
 ) : RevolverErrorHandler<STATE, EFFECT, NetworkException> {
 
-    override suspend fun handleError(exception: NetworkException, emit: Emitter<STATE, EFFECT>) {
+    override suspend fun handleError(error: NetworkException, emit: Emitter<STATE, EFFECT>) {
         emit.state(offlineState)
     }
 }
