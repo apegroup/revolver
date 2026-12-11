@@ -50,7 +50,7 @@ Then declare the dependency in your `commonMain` source set:
 implementation("com.umain:revolver:2.0.0")
 ```
 
-Upgrading from 1.x? Version 2.0 changes how ViewModels expose `state`, `effect` and `emit`. Follow [Migrating to 2.0](docs/migration-2.0.md).
+Upgrading from 1.x? Follow [Migrating to 2.0](docs/migration-2.0.md).
 
 <br/>
 
@@ -82,9 +82,6 @@ sealed class ExampleEffect : RevolverEffect {
 class ExampleViewModel : RevolverViewModel<ExampleEvent, ExampleState, ExampleEffect>(
     initialState = ExampleState.Loading,
 ) {
-    public override val state: StateFlow<ExampleState> get() = super.state
-    public override val effect: SharedFlow<ExampleEffect> get() = super.effect
-    public override fun emit(event: ExampleEvent) = super.emit(event)
 
     init {
         addEventHandler<ExampleEvent.Refresh>(::onRefresh)
@@ -142,9 +139,9 @@ The [`docs/`](docs/index.md) directory is an [Open Knowledge Format](https://git
 | [Core concepts](docs/concepts.md) | Event, State, Effect, Emitter, and runtime behaviour |
 | [Error handling](docs/error-handling.md) | Built-in, per-type and reusable error handlers |
 | [Testing](docs/testing.md) | Testing ViewModels with Turbine and kotlinx-coroutines-test |
-| [iOS integration](docs/ios-integration.md) | `FlowObserver`, `DisposableHandle`, Swift export, SwiftUI and UIKit patterns |
+| [iOS integration](docs/ios-integration.md) | `watch`, `DisposableHandle`, SwiftUI and UIKit patterns, Swift export with `revolver-ksp` |
 | [API reference](docs/api-reference.md) | Every public type and function |
-| [Migrating to 2.0](docs/migration-2.0.md) | Upgrading from 1.x: typed ViewModel members, the error handler rename, observing from Swift |
+| [Migrating to 2.0](docs/migration-2.0.md) | Upgrading from 1.x: the error handler rename and typed ViewModels under Swift export |
 
 <br/>
 

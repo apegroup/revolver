@@ -3,6 +3,7 @@
 plugins {
     alias(libs.plugins.multiplatform)
     alias(libs.plugins.agp)
+    alias(libs.plugins.ksp)
     id("maven-publish")
 }
 
@@ -44,6 +45,10 @@ kotlin {
             }
         }
     }
+}
+
+dependencies {
+    add("kspIosSimulatorArm64Test", project(":revolver-ksp"))
 }
 
 publishing {

@@ -4,7 +4,7 @@ title: Error handling
 description: Catch exceptions from event handlers and map them to states and effects.
 tags: [errors, exceptions, error-handler]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:33:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T11:36:16Z }
 sources:
   - id: viewmodel-src
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/commonMain/kotlin/com/umain/revolver/RevolverViewModel.kt

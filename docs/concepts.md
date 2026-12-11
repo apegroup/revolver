@@ -4,7 +4,7 @@ title: Core concepts
 description: Events, states, effects, the ViewModel and the emitter, plus how events and errors are processed at runtime.
 tags: [architecture, event, state, effect, viewmodel]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:33:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
 sources:
   - id: viewmodel-src
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/commonMain/kotlin/com/umain/revolver/RevolverViewModel.kt
@@ -80,10 +80,6 @@ class SearchViewModel(
 ) : RevolverViewModel<SearchEvent, SearchState, SearchEffect>(
     initialState = SearchState.Idle,
 ) {
-    public override val state: StateFlow<SearchState> get() = super.state
-    public override val effect: SharedFlow<SearchEffect> get() = super.effect
-    public override fun emit(event: SearchEvent) = super.emit(event)
-
     init {
         addEventHandler<SearchEvent.QueryChanged>(::onQueryChanged)
         addEventHandler<SearchEvent.ClearResults>(::onClear)
@@ -107,7 +103,7 @@ class SearchViewModel(
 }
 ```
 
-`RevolverViewModel` declares `state: StateFlow<STATE>`, `effect: SharedFlow<EFFECT>` and `emit(event: EVENT)` as `protected`. Every ViewModel overrides the three as `public override` with its own types, as above. The `public` is required: an override of a protected member stays protected unless it says otherwise. Swift export erases the type parameters of generic classes and leaves out protected members, so Swift sees only those typed overrides. On Android it extends AndroidX `ViewModel`. On iOS you call `dispose()` yourself (see [iOS integration](ios-integration.md)).
+It exposes `state: CStateFlow<STATE>`, `effect: CSharedFlow<EFFECT>` and `emit(event)`. On Android it extends AndroidX `ViewModel`. On iOS you call `dispose()` yourself (see [iOS integration](ios-integration.md)).
 
 ## Emitter
 

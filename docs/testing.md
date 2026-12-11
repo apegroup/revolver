@@ -4,7 +4,7 @@ title: Testing
 description: Unit test ViewModels in commonTest with Turbine and kotlinx-coroutines-test.
 tags: [testing, turbine, coroutines]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:33:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
 sources:
   - id: library-tests
     resource: https://github.com/apegroup/revolver/blob/main/revolver/src/commonTest/kotlin/com/umain/revolver/TestViewModelTests.kt
@@ -121,11 +121,7 @@ class FailingSearchRepository(private val error: Throwable) : SearchRepository {
 class SearchViewModel(
     private val repository: SearchRepository,
     initialState: SearchState = SearchState.Idle,
-) : RevolverViewModel<SearchEvent, SearchState, SearchEffect>(initialState) {
-    public override val state: StateFlow<SearchState> get() = super.state
-    public override val effect: SharedFlow<SearchEffect> get() = super.effect
-    public override fun emit(event: SearchEvent) = super.emit(event)
-}
+) : RevolverViewModel<SearchEvent, SearchState, SearchEffect>(initialState)
 ```
 
 Revolver's own test suite has more examples.[^library-tests]

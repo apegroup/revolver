@@ -1,13 +1,11 @@
 package com.umain.revolver
 
+import com.umain.revolver.flow.cSharedFlow
+import com.umain.revolver.flow.cStateFlow
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -37,19 +35,6 @@ import kotlin.reflect.KClass
  * }
  * ```
  *
- * [state], [effect] and [emit] are protected. Every ViewModel makes them public with its own types,
- * so callers on every platform get a typed API:
- *
- * ```kotlin
- * public override val state: StateFlow<ExampleState> get() = super.state
- * public override val effect: SharedFlow<ExampleEffect> get() = super.effect
- * public override fun emit(event: ExampleEvent) = super.emit(event)
- * ```
- *
- * Kotlin's Swift export erases the type parameters of generic classes and does not export protected
- * members, so Swift sees only these typed overrides. Public generic members here would reach Swift
- * a second time, untyped, under the same names.
- *
  * @param EVENT sealed class implementing [RevolverEvent].
  * @param STATE sealed class implementing [RevolverState].
  * @param EFFECT sealed class implementing [RevolverEffect].
@@ -57,7 +42,7 @@ import kotlin.reflect.KClass
  */
 open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFECT : RevolverEffect>(
     initialState: STATE,
-) : BaseViewModel() {
+) : RevolverViewModelInterface<EVENT, STATE, EFFECT>, BaseViewModel() {
 
     private val eventHandlers = mutableMapOf<KClass<*>, EventHandler<EVENT, STATE, EFFECT>>()
     private val errorHandlers = mutableMapOf<KClass<*>, ErrorHandler<Throwable, STATE, EFFECT>>()
@@ -73,20 +58,15 @@ open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFEC
 
     /**
      * The current view state. Always holds the last emitted [STATE] value.
-     * Make it public in the ViewModel with its concrete state type, as shown on [RevolverViewModel].
-     *
-     * It is a plain read-only [StateFlow], not one of Revolver's flow wrappers: Swift export does not
-     * make the Swift classes of those wrappers conform to Swift's flow protocols, so a typed property
-     * returning one fails a cast at run time when Swift reads it.
+     * Clients should collect this flow to drive their UI.
      */
-    protected open val state: StateFlow<STATE> = _state.asStateFlow()
+    override val state = _state.cStateFlow(viewModelScope)
 
     /**
      * One-shot side effects such as navigation or toasts. Each effect is delivered once per
      * active subscriber and is not replayed to late collectors.
-     * Make it public in the ViewModel with its concrete effect type, as shown on [RevolverViewModel].
      */
-    protected open val effect: SharedFlow<EFFECT> = _effect.asSharedFlow()
+    override val effect = _effect.cSharedFlow(viewModelScope)
 
     private val emitter: Emitter<STATE, EFFECT> = object : Emitter<STATE, EFFECT> {
         override val state: StateEmitter<STATE> = { state: STATE ->
@@ -196,11 +176,10 @@ open class RevolverViewModel<EVENT : RevolverEvent, STATE : RevolverState, EFFEC
     /**
      * Sends an [event] to the ViewModel for processing. The corresponding [EventHandler] will be
      * invoked asynchronously on the ViewModel's coroutine scope.
-     * Make it public in the ViewModel with its concrete event type, as shown on [RevolverViewModel].
      *
      * @throws IllegalStateException if the internal event channel cannot accept the event.
      */
-    protected open fun emit(event: EVENT) {
+    override fun emit(event: EVENT) {
         val delivered = events.trySend(event).isSuccess
         if (!delivered) {
             throw IllegalStateException("Missed event $event! You are doing something wrong during state transformation.")
