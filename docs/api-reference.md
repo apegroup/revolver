@@ -5,7 +5,7 @@ description: Every public type and function in com.umain.revolver and com.umain.
 tags: [api, reference, kotlin]
 resource: https://github.com/apegroup/revolver/tree/main/revolver/src
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-14T21:23:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T11:36:16Z }
 sources:
   - id: common-src
     resource: https://github.com/apegroup/revolver/tree/main/revolver/src/commonMain/kotlin/com/umain/revolver
@@ -41,7 +41,7 @@ interface Emitter<STATE, EFFECT> {
 }
 
 typealias EventHandler<EVENT, STATE, EFFECT> = suspend (event: EVENT, emit: Emitter<STATE, EFFECT>) -> Unit
-typealias ErrorHandler<ERROR, STATE, EFFECT> = suspend (exception: ERROR, emit: Emitter<STATE, EFFECT>) -> Unit
+typealias ErrorHandler<ERROR, STATE, EFFECT> = suspend (error: ERROR, emit: Emitter<STATE, EFFECT>) -> Unit
 ```
 
 ## `RevolverViewModelInterface<EVENT, STATE, EFFECT>`
@@ -71,9 +71,11 @@ The public contract of a ViewModel. Code that uses a ViewModel can depend on thi
 
 ```kotlin
 interface RevolverErrorHandler<STATE, EFFECT, ERROR> {
-    suspend fun handleError(exception: ERROR, emit: Emitter<STATE, EFFECT>)
+    suspend fun handleError(error: ERROR, emit: Emitter<STATE, EFFECT>)
 }
 ```
+
+The parameter is named `error` because Kotlin's Swift export adds its own `exception` parameter to the bridge of every suspend function, and a parameter with the same name stops that bridge from compiling.
 
 ## `RevolverDefaultErrorHandler<STATE, EFFECT>(genericErrorState: STATE)`
 
@@ -107,6 +109,27 @@ On Android the wrappers just delegate to the wrapped flow. On iOS they add:
 | `operator fun DisposableHandle.plus(other)` | Returns a handle that disposes both. |
 
 See [iOS integration](ios-integration.md) for usage.
+
+## `revolver-ksp`
+
+A KSP processor, `com.umain:revolver-ksp`, for apps that call ViewModels through Kotlin's Swift export. For every public class that extends `RevolverViewModel` directly, it writes Kotlin extensions typed with the class's own type arguments, and optionally a Swift file. See [iOS integration](ios-integration.md#swift-export).
+
+| Generated | Reaches Swift as |
+|---|---|
+| `val <ViewModel>.state: StateFlow<STATE>` | `getState(viewModel)` |
+| `val <ViewModel>.effect: SharedFlow<EFFECT>` | `getEffect(viewModel)` |
+| `fun <ViewModel>.emit(event: EVENT)` | `emit(viewModel, event:)` |
+| with `revolver.swiftProtocol`: `extension <ViewModel>: <protocol>` | `typedState`, `typedEffect` and `send(_:)` members |
+
+The extensions carry `@ShouldRefineInSwift`, so an Objective-C framework built from the same code shows them only as `swift_private` members. In Kotlin, the ViewModel's own members shadow them.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `revolver.viewModelBase` | `com.umain.revolver.RevolverViewModel` | The base class whose direct subclasses get extensions |
+| `revolver.swiftProtocol` | none | The Swift protocol the generated Swift file conforms each ViewModel to; no Swift file without it |
+| `revolver.swiftQualifier` | `ExportedKotlinPackages.{package}` | How Swift names a Kotlin package's types and functions; `{package}` is the Kotlin package |
+| `revolver.swiftFileName` | `RevolverViewModels` | The Swift file's name; make it unique per module when several modules' files share one Swift target |
+| `revolver.swiftImports` | none | Comma-separated Swift modules the file imports, such as the module that declares the ViewModels |
 
 [^common-src]: commonMain sources
 [^ios-src]: iosMain sources

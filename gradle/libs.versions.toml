@@ -8,6 +8,7 @@ mockative = "3.3.2"
 napier = "2.7.1"
 turbine = "1.2.1"
 kotlin = "2.4.10"
+ksp = "2.3.15"
 
 # Idea does not show actual use of the library, so be careful with dependency removal
 [libraries]
@@ -19,6 +20,8 @@ coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-androi
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 # ktlint
 ktlint = { module = "com.pinterest:ktlint", version.ref = "ktlint" }
+# KSP
+ksp-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
 # logging
 napier = { module = "io.github.aakira:napier", version.ref = "napier" }
 # Tests
@@ -39,3 +42,5 @@ testDependencies = [
 [plugins]
 multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 agp = { id = "com.android.kotlin.multiplatform.library", version.ref = "android-gradle-plugin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

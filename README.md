@@ -47,8 +47,10 @@ dependencyResolutionManagement {
 Then declare the dependency in your `commonMain` source set:
 
 ```kotlin
-implementation("com.umain:revolver:1.6.0")
+implementation("com.umain:revolver:2.0.0")
 ```
+
+Upgrading from 1.x? Follow [Migrating to 2.0](docs/migration-2.0.md).
 
 <br/>
 
@@ -137,8 +139,9 @@ The [`docs/`](docs/index.md) directory is an [Open Knowledge Format](https://git
 | [Core concepts](docs/concepts.md) | Event, State, Effect, Emitter, and runtime behaviour |
 | [Error handling](docs/error-handling.md) | Built-in, per-type and reusable error handlers |
 | [Testing](docs/testing.md) | Testing ViewModels with Turbine and kotlinx-coroutines-test |
-| [iOS integration](docs/ios-integration.md) | `watch`, `DisposableHandle`, SwiftUI and UIKit patterns |
+| [iOS integration](docs/ios-integration.md) | `watch`, `DisposableHandle`, SwiftUI and UIKit patterns, Swift export with `revolver-ksp` |
 | [API reference](docs/api-reference.md) | Every public type and function |
+| [Migrating to 2.0](docs/migration-2.0.md) | Upgrading from 1.x: the error handler rename and typed ViewModels under Swift export |
 
 <br/>
 

@@ -9,6 +9,7 @@ pluginManagement {
 }
 rootProject.name = "revolver-root"
 include(":revolver")
+include(":revolver-ksp")
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)

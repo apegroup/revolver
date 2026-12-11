@@ -52,7 +52,7 @@ typealias EventHandler<EVENT, STATE, EFFECT> = suspend (
  * generic ones.
  */
 typealias ErrorHandler<ERROR, STATE, EFFECT> = suspend (
-    exception: ERROR,
+    error: ERROR,
     emit: Emitter<STATE, EFFECT>,
 ) -> Unit
 

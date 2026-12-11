@@ -50,8 +50,8 @@ class Exception3 : Throwable()
 
 class DefaultRevolverErrorHandler<STATE, EFFECT>(val createGenericErrorState: (commonErrorState: CommonErrorRevolverState) -> STATE) :
     RevolverErrorHandler<STATE, EFFECT, Throwable> {
-    override suspend fun handleError(exception: Throwable, emit: Emitter<STATE, EFFECT>) {
-        when (exception) {
+    override suspend fun handleError(error: Throwable, emit: Emitter<STATE, EFFECT>) {
+        when (error) {
             is Exception3 -> emit.state(createGenericErrorState(CommonErrorRevolverState.NoNetwork))
             else -> emit.state(createGenericErrorState(CommonErrorRevolverState.UnknownError))
         }
